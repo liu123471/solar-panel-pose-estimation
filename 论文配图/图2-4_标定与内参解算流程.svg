@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="29 23 721 268" width="721" height="268" font-family="SimSun, 宋体, serif">
+<title>图2-4 张正友标定与内参解算流程</title>
+<defs>
+<marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M1 1L9 5L1 9" fill="none" stroke="#333333" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+</marker>
+</defs>
+
+<rect x="40" y="34" width="190" height="64" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.2"/>
+<text x="135" y="60" text-anchor="middle" font-size="14" fill="#222222">① 多姿态棋盘图像</text>
+<text x="135" y="80" text-anchor="middle" font-size="11" fill="#5F5E5A">8×5，方格 25 mm，16 幅</text>
+
+<rect x="295" y="34" width="190" height="64" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.2"/>
+<text x="390" y="60" text-anchor="middle" font-size="14" fill="#222222">② 角点亚像素提取</text>
+<text x="390" y="80" text-anchor="middle" font-size="11" fill="#5F5E5A">世界坐标 ↔ 像素坐标</text>
+
+<rect x="550" y="34" width="190" height="64" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<text x="645" y="60" text-anchor="middle" font-size="14" fill="#0C447C">③ 单应矩阵 H 求解</text>
+<text x="645" y="80" text-anchor="middle" font-size="11" fill="#185FA5">每组姿态一个 H</text>
+
+<rect x="550" y="190" width="190" height="64" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<text x="645" y="216" text-anchor="middle" font-size="14" fill="#0C447C">④ 内参闭式解</text>
+<text x="645" y="236" text-anchor="middle" font-size="11" fill="#185FA5">r₁ᵀr₂=0、‖r₁‖=‖r₂‖</text>
+
+<rect x="295" y="190" width="190" height="64" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.2"/>
+<text x="390" y="216" text-anchor="middle" font-size="14" fill="#633806">⑤ LM 重投影优化</text>
+<text x="390" y="236" text-anchor="middle" font-size="11" fill="#854F0B">联合优化 K 与畸变系数</text>
+
+<rect x="40" y="190" width="190" height="64" rx="6" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.2"/>
+<text x="135" y="216" text-anchor="middle" font-size="14" fill="#27500A">⑥ 标定结果</text>
+<text x="135" y="236" text-anchor="middle" font-size="11" fill="#3B6D11">K、k₁、k₂、p₁、p₂</text>
+
+<line x1="230" y1="66" x2="290" y2="66" stroke="#333333" stroke-width="1.4" marker-end="url(#a4)"/>
+<line x1="485" y1="66" x2="545" y2="66" stroke="#333333" stroke-width="1.4" marker-end="url(#a4)"/>
+<line x1="645" y1="98" x2="645" y2="185" stroke="#333333" stroke-width="1.4" marker-end="url(#a4)"/>
+<line x1="550" y1="222" x2="490" y2="222" stroke="#333333" stroke-width="1.4" marker-end="url(#a4)"/>
+<line x1="295" y1="222" x2="235" y2="222" stroke="#333333" stroke-width="1.4" marker-end="url(#a4)"/>
+
+<text x="380" y="280" text-anchor="middle" font-size="11" fill="#5F5E5A">左：线性求解，右：非线性优化；①～③ 与 ④ 可一次遍历完成，⑤ 迭代至重投影误差收敛</text>
+</svg>

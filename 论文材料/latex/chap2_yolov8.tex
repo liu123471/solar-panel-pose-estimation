@@ -1,0 +1,248 @@
+% !TeX program = xelatex
+% ============================================================
+%  第 2 章 2.2 节  YOLOv8 关键点检测算法（LaTeX 版）
+%  体例：仿《光伏板清洗机器人视觉识别及自主导航研究》（王栋）
+%        —— 节首无标题引言、连续叙述、公式 (2-x) 连续编号、
+%           图题在下、表题在上
+%  编译：Overleaf 选 XeLaTeX；或本地 xelatex chap2_yolov8.tex
+%  图片：把 论文配图/导出PNG/图2-2_YOLOv8pose网络结构.png
+%        复制到本文件同目录并改名 figure2-2.png（缺图会自动降级为占位框）
+% ============================================================
+\documentclass[UTF8,zihao=-4,a4paper]{ctexart}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{geometry}
+\geometry{left=2.6cm,right=2.6cm,top=2.6cm,bottom=2.6cm}
+
+% ---- 编号控制：本节视为第 2 章第 2 节，公式/图/表均按 (2-x) 编号 ----
+\setcounter{section}{1}
+\renewcommand{\thesection}{2.2}
+\renewcommand{\thesubsection}{2.2.\arabic{subsection}}
+\setcounter{equation}{0}
+\renewcommand{\theequation}{2-\arabic{equation}}
+% 图 2-1 已在 2.1 节使用，故从 2 起编
+\setcounter{figure}{1}
+\renewcommand{\thefigure}{2-\arabic{figure}}
+\setcounter{table}{0}
+\renewcommand{\thetable}{2-\arabic{table}}
+
+\captionsetup[figure]{labelsep=quad, font=small}
+\captionsetup[table]{labelsep=quad, font=small}
+\renewcommand{\arraystretch}{1.25}
+
+\begin{document}
+
+% ============================================================
+\section{YOLOv8 关键点检测算法}
+% ============================================================
+
+2.1 节将位姿估计拆分为角点检测、相机标定与位姿解算三个环节，其中角点检测位于链条入口，其输出并非“光伏板位于图像何处”，而是“四个角点各自落在哪一个像素”。这一区别直接决定了方法的选择。若采用目标检测加框角点的方式，网络的回归目标是外接矩形，而外接矩形的角点与光伏板的物理角点之间只有在正视条件下才重合，一旦发生透视形变便产生系统性偏差，且该偏差无法通过提高检测精度消除；若采用模板匹配，则要求目标外观在图像中保持稳定，而光伏板在不同视角下的投影形状变化剧烈，水面反射造成的局部过曝还会破坏模板的灰度分布；若采用 Harris、Shi-Tomasi 等传统角点算子，虽可在边缘交汇处定位角点，但无法区分板件角点与背景中的其他角点，更无法保证四点的排列顺序，仍需额外的匹配环节。
+
+将四个角点作为关键点直接回归的单阶段方法，把“定位”与“身份”合并于一次前向传播：网络输出的第 $i$ 个关键点即为标注约定下的第 $i$ 个角点，点序由训练数据本身保证，无需事后匹配。该类方法以 HRNet\cite{hrnet}、HigherHRNet 等自顶向下两阶段方案和 YOLO-Pose\cite{yolopose}、YOLOv8-pose 等单阶段方案为代表。前者先检测目标再逐目标推理，精度较高但耗时随目标数量线性增长；后者以少量精度换取端到端的推理速度。本文的作业平台为 NVIDIA Jetson Orin NX，需在检测与解算全流程中维持实时性，故选用单阶段方案。
+
+YOLOv8 由 Ultralytics 于 2023 年发布\cite{ultralytics2023}，在 YOLOv5 的基础上取消了锚框机制与独立的对象性分支，改为无锚框（anchor-free）的解耦检测头，并引入任务对齐的标签分配策略，同时按深度与宽度两个缩放因子派生 n、s、m、l、x 五个版本。考虑到本文待检测目标为单一类别的近景矩形物体，且边缘端算力受限，选用参数量最小的 YOLOv8n 作为基础模型，其参数量约 3.3 M，在 $640\times640$ 输入下的计算量约 9.2 GFLOPs。需要说明的是，选择该模型的依据并非其在通用检测基准上的绝对精度，而是其在精度与部署成本之间取得的平衡：在同量级参数量的模型中，其推理速度与 TensorRT 部署的成熟度更能满足本文的实时要求。
+
+% ------------------------------------------------------------
+\subsection{网络结构}
+% ------------------------------------------------------------
+
+如图 \ref{fig:yolov8} 所示，YOLOv8 的网络由输入端、骨干网络（Backbone）、颈部网络（Neck）与检测头（Head）四部分串联构成，其特征流向为自浅至深提取、再自深至浅融合，最终在三个尺度上并行输出预测。
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{figure2-2.png}{%
+  \includegraphics[width=0.96\textwidth]{figure2-2.png}%
+}{%
+  \fbox{\parbox[c][6.2cm][c]{0.90\textwidth}{\centering
+  图 2-2 占位框\\[4pt]
+  \small 请将 \texttt{论文配图/导出PNG/图2-2\_YOLOv8pose网络结构.png}\\
+  \small 复制到本文件同目录并改名为 \texttt{figure2-2.png}}}%
+}
+\caption{YOLOv8-pose 网络结构}
+\label{fig:yolov8}
+\end{figure}
+
+输入端完成图像的缩放、归一化与通道重排，将任意分辨率的输入统一为 $640\times640\times3$ 的张量。训练阶段还叠加 mosaic 拼接、随机缩放、色彩抖动与随机翻转等数据增强操作，其作用在于扩大样本的分布范围、抑制过拟合。其中 mosaic 拼接将四幅图像裁剪后拼为一幅，使单次迭代中出现的背景组合远多于实际图像数量。
+
+骨干网络负责逐级提取图像特征，由卷积模块 Conv、跨阶段特征融合模块 C2f 与快速空间金字塔池化模块 SPPF 组成。Conv 模块将二维卷积、批量归一化与 SiLU 激活封装为一体，其计算可写为
+
+\begin{equation}
+\boldsymbol{y}=\mathrm{SiLU}\left(\mathrm{BN}\left(\boldsymbol{W}*\boldsymbol{x}+\boldsymbol{b}\right)\right),
+\qquad
+\mathrm{SiLU}\left(z\right)=\frac{z}{1+e^{-z}}
+\label{eq:conv}
+\end{equation}
+
+式中，$\boldsymbol{W}$ 与 $\boldsymbol{b}$ 分别为卷积核权重与偏置，$*$ 表示二维互相关运算，$\mathrm{BN}\left(\cdot\right)$ 为批量归一化。SiLU 在负半轴保留小幅负值而非直接截断为零，使梯度在零点附近保持连续，相比 ReLU 更有利于深层网络的训练稳定性。
+
+C2f 模块在 YOLOv5 的 C3 结构基础上增加了分支数与跨层连接。设输入特征为 $\boldsymbol{X}$，模块先经一次 $1\times1$ 卷积得到 $\boldsymbol{Y}_0$，再由 $\boldsymbol{Y}_0$ 分出 $n$ 条支路逐级经 Bottleneck 处理，最后将所有中间结果拼接：
+
+\begin{equation}
+\left\{
+\begin{aligned}
+\boldsymbol{Y}_0&=\mathrm{Conv}_{1\times1}\left(\boldsymbol{X}\right)\\
+\boldsymbol{Y}_i&=\mathrm{Bottleneck}\left(\boldsymbol{Y}_{i-1}\right),\quad i=1,2,\ldots,n\\
+\boldsymbol{Z}&=\mathrm{Conv}_{1\times1}\left(\mathrm{Concat}\left(\boldsymbol{Y}_0,\boldsymbol{Y}_1,\ldots,\boldsymbol{Y}_n\right)\right)
+\end{aligned}
+\right.
+\label{eq:c2f}
+\end{equation}
+
+式中，$\mathrm{Concat}$ 表示沿通道维度的拼接。与仅将首尾特征相加的残差结构相比，式 \eqref{eq:c2f} 将全部中间特征保留并拼接，使梯度可经多条路径回传，在减少参数量的同时维持了特征表达能力，这也是 YOLOv8 能在同等精度下压缩模型规模的主要原因之一。
+
+SPPF 模块位于骨干末端，通过串行最大池化在不显著增加计算量的前提下扩大感受野。设 $\mathcal{M}$ 为 $5\times5$ 的最大池化算子，则
+
+\begin{equation}
+\boldsymbol{F}=\mathrm{Concat}\left(\boldsymbol{X},\ \mathcal{M}\left(\boldsymbol{X}\right),\ \mathcal{M}^{2}\left(\boldsymbol{X}\right),\ \mathcal{M}^{3}\left(\boldsymbol{X}\right)\right)
+\label{eq:sppf}
+\end{equation}
+
+式中，$\mathcal{M}^{k}$ 表示算子连续作用 $k$ 次。串联三个 $5\times5$ 池化等效于 $13\times13$ 的感受野，而其计算量远小于直接使用大尺寸卷积核，并且输出尺寸与输入保持一致，便于与颈部网络对接。
+
+颈部网络采用特征金字塔（FPN）与路径聚合网络（PAN）相结合的双向结构。FPN 自顶向下传递语义信息，使浅层的高分辨率特征获得高层语义；PAN 自底向上传递定位信息，使深层的强语义特征获得浅层的空间细节。二者串联形成“先上后下”的融合通路，从而兼顾大目标的类别判别与小目标的定位精度。对于本文所处理的近景目标，颈部输出的 P3、P4、P5 三个尺度分别对应 8、16、32 倍下采样，在 $640\times640$ 输入下为 $80\times80$、$40\times40$ 与 $20\times20$。
+
+检测头采用分类与回归分离的解耦结构。分类分支输出各位置的类别置信度，本文为单类别，通道数为 1；回归分支输出边界框的分布参数与四个关键点的坐标偏移。相较于分类与回归共享卷积的耦合头，解耦头避免了两个任务在特征选择上的相互干扰，对关键点这类需要亚像素级定位的任务尤为有利。以 YOLOv8n 为例，各阶段的模块配置与输出规格如表 \ref{tab:yolov8cfg} 所示。
+
+\begin{table}[htbp]
+\centering
+\caption{YOLOv8n 各阶段模块配置（$640\times640$ 输入）}
+\label{tab:yolov8cfg}
+\small
+\begin{tabular}{llccc}
+\toprule
+阶段 & 组成 & 重复次数 & 输出通道 & 输出分辨率 \\
+\midrule
+输入端 & 缩放、归一化 & --- & 3 & $640\times640$ \\
+P1 & Conv($k$=3, $s$=2) & 1 & 16 & $320\times320$ \\
+P2 & Conv + C2f & 1 + 1 & 32 & $160\times160$ \\
+P3 & Conv + C2f & 1 + 2 & 64 & $80\times80$ \\
+P4 & Conv + C2f & 1 + 2 & 128 & $40\times40$ \\
+P5 & Conv + C2f + SPPF & 1 + 1 + 1 & 256 & $20\times20$ \\
+Neck & C2f + 上采样 + 拼接 & --- & 64 / 128 / 256 & 逐级融合 \\
+Head & Detect $\times$3 & 3 & 17 & $80/40/20$ 三尺度 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表 \ref{tab:yolov8cfg} 的重复次数为按深度缩放因子 0.33 折算后的实际值，通道数为按宽度因子 0.25 折算后的实际值。检测头每个位置的输出通道为 17，其构成为边界框 4 维、类别 1 维与关键点 12 维，后者将在下节说明。
+
+% ------------------------------------------------------------
+\subsection{关键点回归分支}
+% ------------------------------------------------------------
+
+YOLOv8-pose 在检测头的每个位置额外输出一组关键点偏移量。设当前特征图上的格点坐标为 $\left(c_x,c_y\right)$，网络在该位置输出的第 $i$ 个关键点的归一化偏移为 $\left(m_x^{i},m_y^{i}\right)\in\left[0,1\right]^{2}$，则该关键点在输入图像上的像素坐标为
+
+\begin{equation}
+x_i=\left(2\,m_x^{i}-0.5+c_x\right)s,\qquad
+y_i=\left(2\,m_y^{i}-0.5+c_y\right)s
+\label{eq:kptdecode}
+\end{equation}
+
+式中，$s$ 为该层特征图相对于输入图像的下采样倍数，对 P3、P4、P5 分别为 8、16、32。系数 2 与偏移 $-0.5$ 的组合使单个关键点的有效搜索范围扩展至以格点为中心、边长为 $2s$ 的邻域，即允许关键点落在相邻格点内。由于 $m$ 经 Sigmoid 映射而被限制在 $\left[0,1\right]$，搜索范围存在上界，这也是关键点回归对初始格点划分较为敏感的原因：若某一角点的真实位置偏离其负责格点过远，网络无论怎样调整权重也无法将其拉回。
+
+本文数据集的标注形状为 $\left[4,3\right]$，即每块光伏板含 4 个关键点，每个关键点由 $x$、$y$ 与可见性三个分量构成。推理阶段仅取前两维代入位姿解算，第三维即可见性置信度，用于筛除被遮挡或定位不可靠的角点。当某帧中可见性低于阈值的关键点数目超过 1 个时，该帧不参与位姿解算，以避免由残缺角点引起的错误解；本文取该阈值为 0.5。
+
+需要特别指出的是，式 \eqref{eq:kptdecode} 输出的四个点本身是无序的，其索引含义完全由训练数据的标注约定赋予，网络并不知晓“第 0 个点代表左上角”。本文采用 0—左上、1—左下、2—右下、3—右上的顺时针顺序，与 2.1 节式（2-1）给出的物体坐标系一一对应，这一对应关系是 PnP 解算能够成立的前提。若某帧输出的点序偏离该约定，式（2-2）的优化过程仍会收敛到一个重投影误差极小的解，只是该解对应一个绕光轴翻转的镜像位姿，且求解器不会给出任何异常提示。该现象的成因、概率估计与应对策略在 2.4.4 节详述。
+
+% ------------------------------------------------------------
+\subsection{损失函数与标签分配}
+% ------------------------------------------------------------
+
+YOLOv8-pose 的总体损失由边界框回归损失、分类损失、关键点损失与分布焦点损失四项加权构成：
+
+\begin{equation}
+\mathcal{L}=\lambda_{box}\mathcal{L}_{box}+\lambda_{cls}\mathcal{L}_{cls}
++\lambda_{kpt}\mathcal{L}_{kpt}+\lambda_{dfl}\mathcal{L}_{dfl}
+\label{eq:total}
+\end{equation}
+
+式中，$\lambda_{box}$、$\lambda_{cls}$、$\lambda_{kpt}$、$\lambda_{dfl}$ 为各项的平衡系数，默认取值分别为 7.5、0.5、12.0 与 1.5。关键点项的权重显著高于分类项，体现了该任务以定位精度为主要目标的设计取向。
+
+在计算损失之前，需先确定哪些预测位置对哪个真实目标负责，这一环节称为标签分配。YOLOv8 采用任务对齐分配（Task-Aligned Assigner）\cite{tal}，对每个真实目标 $g$ 与预测位置 $j$ 构造对齐度量：
+
+\begin{equation}
+t_{j}=\left(s_{j}\right)^{\alpha}\left(u_{j}\right)^{\beta}
+\label{eq:tal}
+\end{equation}
+
+式中，$s_{j}$ 为位置 $j$ 对目标 $g$ 所属类别的分类得分，$u_{j}$ 为该位置的预测框与真实框的交并比，$\alpha$ 与 $\beta$ 为平衡指数，默认均取 0.5。对每个真实目标，选取 $t_{j}$ 最大的前 $k$ 个位置作为正样本，$k$ 默认取 10。式 \eqref{eq:tal} 将分类质量与定位质量耦合成单一度量，使同时具备高置信度与高重叠度的位置获得优先分配，缓解了传统固定阈值分配中正负样本失衡的问题。
+
+边界框回归损失采用完全交并比（Complete IoU，CIoU）\cite{ciou}形式，同时考虑重叠面积、中心点距离与长宽比一致性：
+
+\begin{equation}
+\mathcal{L}_{CIoU}=1-\mathrm{IoU}
++\frac{\rho^{2}\left(\boldsymbol{b},\boldsymbol{b}^{gt}\right)}{c^{2}}+\alpha_{v}v,
+\qquad
+v=\frac{4}{\pi^{2}}\left(\arctan\frac{w^{gt}}{h^{gt}}-\arctan\frac{w}{h}\right)^{2}
+\label{eq:ciou}
+\end{equation}
+
+式中，$\boldsymbol{b}$ 与 $\boldsymbol{b}^{gt}$ 分别为预测框与真实框的中心点，$\rho\left(\cdot\right)$ 为其欧氏距离，$c$ 为二者最小闭包框的对角线长度，$w$、$h$ 与 $w^{gt}$、$h^{gt}$ 分别为预测框与真实框的宽高，$\alpha_{v}=v/\left(1-\mathrm{IoU}+v\right)$ 为长宽比项的权重。对本文的光伏板而言，其长宽比在透视投影下随视角连续变化，CIoU 的长宽比项可抑制网络在近距离大倾角工况下将框拉向正方形的倾向。
+
+关键点损失对每个可见关键点的欧氏距离施加指数惩罚，其形式与 OKS 同构：
+
+\begin{equation}
+\mathcal{L}_{kpt}=\frac{1}{N_{v}}\sum_{i=1}^{4}v_i
+\left[1-\exp\left(-\frac{d_i^{2}}{2\sigma^{2}}\right)\right]
+\label{eq:kptloss}
+\end{equation}
+
+式中，$d_i$ 为第 $i$ 个关键点预测坐标与真实坐标之差的二范数，单位为像素；$v_i$ 为该关键点的可见性标志，可见取 1、不可见取 0；$N_v=\sum_{i}v_i$ 为可见关键点总数；$\sigma$ 为尺度因子。式 \eqref{eq:kptloss} 的梯度随 $d_i$ 增大而衰减，使网络在初始阶段误差较大时仍能获得稳定的回传信号，避免因误差过大而梯度饱和。
+
+分布焦点损失\cite{dfl}用于边界框的边到边回归。YOLOv8 将框的每条边建模为长度为 $n$ 的离散分布，网络输出的是该分布的概率向量而非单一数值，回归目标 $y$ 则通过概率的期望获得：
+
+\begin{equation}
+\hat{y}=\sum_{j=0}^{n-1}j\cdot p_{j},
+\qquad
+\mathcal{L}_{DFL}=-\left(\left\lceil y\right\rceil-y\right)\log p_{\left\lfloor y\right\rfloor}
+-\left(y-\left\lfloor y\right\rfloor\right)\log p_{\left\lceil y\right\rceil}
+\label{eq:dfl}
+\end{equation}
+
+式中，$p_{j}$ 为第 $j$ 个区间的 softmax 概率，$\left\lfloor\cdot\right\rfloor$ 与 $\left\lceil\cdot\right\rceil$ 分别为向下与向上取整。式 \eqref{eq:dfl} 只在目标值相邻的两个区间上施加交叉熵，等效于用插值方式逼近连续标签，从而避免了直接回归单一数值时因离散化产生的量化误差，对需要亚像素定位的关键点任务同样有益。
+
+从式 \eqref{eq:kptloss} 可以看出，关键点损失对四个角点等权求和，其隐含假设是各角点对最终结果的影响相同。这一假设在通用的姿态估计任务中基本成立，但在位姿估计任务中并不成立：同样的像素误差落在不同角点上，所引起的姿态角误差并不相同，且差异可达 46\%。该定量关系将在 2.5.2 节推导，其结论构成第 3 章改进损失函数的出发点。
+
+% ------------------------------------------------------------
+\subsection{评价指标及其在位姿任务中的适用性}
+% ------------------------------------------------------------
+
+关键点检测普遍沿用目标检测的平均精度（mAP）\cite{coco}作为评价指标，但命中判据由交并比换为目标关键点相似度（Object Keypoint Similarity，OKS）：
+
+\begin{equation}
+OKS=\frac{\sum_{i}\exp\left(-d_i^{2}/\left(2s^{2}k_i^{2}\right)\right)\delta\left(v_i>0\right)}
+{\sum_{i}\delta\left(v_i>0\right)}
+\label{eq:oks}
+\end{equation}
+
+式中，$s$ 为目标尺度，通常取目标边界框面积的平方根；$k_i$ 为第 $i$ 个关键点的归一化常数，反映该点的标注不确定度；$\delta\left(\cdot\right)$ 为示性函数，仅对可见关键点求和。当 $OKS$ 大于给定阈值 $\tau$ 时，判定该目标的关键点预测命中，统计全部命中样本的精度并对置信度排序求积分，即得 mAP。
+
+式 \eqref{eq:oks} 的判定宽度与目标尺寸成正比，这一性质对位姿估计任务影响甚大。以本文数据为例，光伏板边界框面积约为 $1.0\times10^{5}$ 像素$^{2}$，取 $s=\sqrt{1.0\times10^{5}}\approx316$ 像素、$k_i=0.0625$、$\tau=0.5$，令单点 OKS 恰等于阈值，可反解出单个关键点允许的偏差：
+
+\begin{equation}
+d_{\max}=s\,k_i\sqrt{2\ln\frac{1}{\tau}}
+=316\times0.0625\times\sqrt{2\ln 2}\approx23\ \mathrm{pixel}
+\label{eq:tol}
+\end{equation}
+
+式 \eqref{eq:tol} 表明，角点偏离真实位置约 23 像素时，$OKS$ 仍恰好落在 0.5 的判据边界上，该样本依旧被判为命中。而由 2.5.1 节的推导，在 1 m 处 1 像素的角点误差即对应约 5 mm 的深度误差，23 像素的容差换算到位姿上已达厘米量级，远超本文对准作业所需的毫米级精度。换言之，mAP 只能说明“四个角点大致落在光伏板上”，无法说明“由这四点解出的位姿是否满足对准需求”。
+
+因此，本文不以 mAP 作为主要评价指标，而采用角点像素误差的均方根值（RMSE）、95 分位误差（P95）、关键点正确率（PCK）以及位姿的距离误差与角度误差作为主指标，并按距离分档统计，mAP 仅作为与同类工作横向比较的辅助指标保留。这一指标选择本身，也构成本文对关键点任务评价体系的一点讨论：当关键点检测服务于下游的几何解算而非独立任务时，沿用上游任务的通用指标会掩盖真实误差。
+
+% ============================================================
+\begin{thebibliography}{99}
+\small
+\bibitem{ultralytics2023} Jocher G, Chaurasia A, Qiu J. Ultralytics YOLOv8[CP/OL]. 2023. \texttt{https://github.com/ultralytics/ultralytics}.
+\bibitem{coco} Lin T Y, Maire M, Belongie S, et al. Microsoft COCO: Common Objects in Context[C]//European Conference on Computer Vision. Cham: Springer, 2014: 740-755.
+\bibitem{yolopose} Maji D, Nagori S, Mathew M, et al. YOLO-Pose: Enhancing YOLO for Multi Person Pose Estimation Using Object Keypoint Similarity Loss[C]//IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops. 2022: 2637-2646.
+\bibitem{hrnet} Sun K, Xiao B, Liu D, et al. Deep High-Resolution Representation Learning for Visual Recognition[J]. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2021, 43(10): 3349-3364.
+\bibitem{ciou} Zheng Z, Wang P, Liu W, et al. Distance-IoU Loss: Faster and Better Learning for Bounding Box Regression[C]//AAAI Conference on Artificial Intelligence. 2020, 34(7): 12993-13000.
+\bibitem{tal} Feng C, Zhong Y, Gao Y, et al. TOOD: Task-aligned One-stage Object Detection[C]//IEEE/CVF International Conference on Computer Vision. 2021: 3490-3499.
+\bibitem{dfl} Li X, Wang W, Wu L, et al. Generalized Focal Loss: Learning Qualified and Distributed Bounding Boxes for Dense Object Detection[C]//Advances in Neural Information Processing Systems. 2020, 33: 21002-21012.
+\end{thebibliography}
+
+\end{document}

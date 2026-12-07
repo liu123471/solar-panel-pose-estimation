@@ -1,0 +1,16 @@
+train: train/images
+val: valid/images
+test: test/images
+
+kpt_shape: [4, 3]
+flip_idx: []
+
+nc: 1
+names: ['solar_panel']
+
+roboflow:
+  workspace: 123-ewoft
+  project: c-os3sv
+  version: 2
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/123-ewoft/c-os3sv/dataset/2

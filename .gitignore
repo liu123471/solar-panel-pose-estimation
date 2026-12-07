@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Model weights and training outputs
+*.pt
+*.pth
+*.onnx
+runs/
+train/
+valid/
+test/
+recordings/
+st/
+5.11best/
+line/
+Log/
+
+# Local tool/config state
+.kilo/
+.workbuddy/
+.vscode/

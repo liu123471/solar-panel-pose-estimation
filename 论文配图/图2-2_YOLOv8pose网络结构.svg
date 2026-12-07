@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 440" width="680" height="440" font-family="Times New Roman, SimSun, serif">
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 z" fill="#2C3E50"/>
+    </marker>
+  </defs>
+  <rect width="680" height="440" fill="#FFFFFF"/>
+
+  <!-- 输入 -->
+  <rect x="16" y="196" width="96" height="52" rx="4" fill="#F2F2F2" stroke="#2C3E50" stroke-width="1.2"/>
+  <text x="64" y="218" font-size="12" text-anchor="middle" fill="#1A1A1A">输入图像</text>
+  <text x="64" y="236" font-size="11" text-anchor="middle" fill="#333">640×640×3</text>
+
+  <!-- Backbone 容器 -->
+  <rect x="132" y="58" width="152" height="332" rx="6" fill="none" stroke="#2C4A6E" stroke-width="1" stroke-dasharray="5,4"/>
+  <text x="208" y="52" font-size="12" text-anchor="middle" fill="#2C4A6E">主干网络 Backbone</text>
+
+  <rect x="142" y="86" width="132" height="40" rx="3" fill="#EEF3F9" stroke="#2C4A6E" stroke-width="1"/>
+  <text x="208" y="111" font-size="11.5" text-anchor="middle" fill="#1A1A1A">Conv k3 s2（下采样）</text>
+
+  <rect x="142" y="140" width="132" height="40" rx="3" fill="#EEF3F9" stroke="#2C4A6E" stroke-width="1"/>
+  <text x="208" y="158" font-size="11.5" text-anchor="middle" fill="#1A1A1A">C2f×3</text>
+  <text x="208" y="173" font-size="10" text-anchor="middle" fill="#555">P2 · 160×160</text>
+
+  <rect x="142" y="194" width="132" height="40" rx="3" fill="#DCE8F5" stroke="#2C4A6E" stroke-width="1.4"/>
+  <text x="208" y="212" font-size="11.5" text-anchor="middle" fill="#1A1A1A">C2f×6</text>
+  <text x="208" y="227" font-size="10" text-anchor="middle" fill="#555">P3 · 80×80</text>
+
+  <rect x="142" y="248" width="132" height="40" rx="3" fill="#DCE8F5" stroke="#2C4A6E" stroke-width="1.4"/>
+  <text x="208" y="266" font-size="11.5" text-anchor="middle" fill="#1A1A1A">C2f×6</text>
+  <text x="208" y="281" font-size="10" text-anchor="middle" fill="#555">P4 · 40×40</text>
+
+  <rect x="142" y="302" width="132" height="40" rx="3" fill="#C9DBEE" stroke="#2C4A6E" stroke-width="1.4"/>
+  <text x="208" y="320" font-size="11.5" text-anchor="middle" fill="#1A1A1A">C2f×3 + SPPF</text>
+  <text x="208" y="335" font-size="10" text-anchor="middle" fill="#555">P5 · 20×20</text>
+
+  <!-- Neck -->
+  <rect x="310" y="58" width="142" height="332" rx="6" fill="none" stroke="#8A5A2B" stroke-width="1" stroke-dasharray="5,4"/>
+  <text x="381" y="52" font-size="12" text-anchor="middle" fill="#8A5A2B">颈部 PAN-FPN</text>
+  <rect x="320" y="150" width="122" height="170" rx="4" fill="#FBF2E7" stroke="#8A5A2B" stroke-width="1.2"/>
+  <text x="381" y="182" font-size="11.5" text-anchor="middle" fill="#1A1A1A">自顶向下</text>
+  <text x="381" y="200" font-size="10.5" text-anchor="middle" fill="#555">上采样 ×2 + 拼接</text>
+  <line x1="336" y1="212" x2="426" y2="212" stroke="#8A5A2B" stroke-width="0.6"/>
+  <text x="381" y="232" font-size="11.5" text-anchor="middle" fill="#1A1A1A">自底向上</text>
+  <text x="381" y="250" font-size="10.5" text-anchor="middle" fill="#555">下采样 ×2 + 拼接</text>
+  <line x1="336" y1="262" x2="426" y2="262" stroke="#8A5A2B" stroke-width="0.6"/>
+  <text x="381" y="282" font-size="10.5" text-anchor="middle" fill="#555">每级接 C2f×3</text>
+  <text x="381" y="300" font-size="10.5" text-anchor="middle" fill="#555">输出融合特征</text>
+
+  <!-- Head -->
+  <rect x="476" y="58" width="188" height="332" rx="6" fill="none" stroke="#2F6B45" stroke-width="1" stroke-dasharray="5,4"/>
+  <text x="570" y="52" font-size="12" text-anchor="middle" fill="#2F6B45">检测头 Head（解耦）</text>
+
+  <rect x="486" y="86" width="168" height="76" rx="4" fill="#EAF4EC" stroke="#2F6B45" stroke-width="1.2"/>
+  <text x="570" y="106" font-size="11.5" text-anchor="middle" fill="#1A1A1A">P5 分支 · 20×20</text>
+  <text x="570" y="124" font-size="10" text-anchor="middle" fill="#555">分类 1 ｜ 框回归 4×reg</text>
+  <text x="570" y="142" font-size="10" text-anchor="middle" fill="#555">关键点 4×(x,y,vis) = 12</text>
+
+  <rect x="486" y="194" width="168" height="76" rx="4" fill="#EAF4EC" stroke="#2F6B45" stroke-width="1.2"/>
+  <text x="570" y="214" font-size="11.5" text-anchor="middle" fill="#1A1A1A">P4 分支 · 40×40</text>
+  <text x="570" y="232" font-size="10" text-anchor="middle" fill="#555">分类 1 ｜ 框回归 4×reg</text>
+  <text x="570" y="250" font-size="10" text-anchor="middle" fill="#555">关键点 4×(x,y,vis) = 12</text>
+
+  <rect x="486" y="302" width="168" height="76" rx="4" fill="#EAF4EC" stroke="#2F6B45" stroke-width="1.2"/>
+  <text x="570" y="322" font-size="11.5" text-anchor="middle" fill="#1A1A1A">P3 分支 · 80×80</text>
+  <text x="570" y="340" font-size="10" text-anchor="middle" fill="#555">分类 1 ｜ 框回归 4×reg</text>
+  <text x="570" y="358" font-size="10" text-anchor="middle" fill="#555">关键点 4×(x,y,vis) = 12</text>
+
+  <!-- 连线：输入 → backbone -->
+  <line x1="112" y1="222" x2="140" y2="222" stroke="#2C3E50" stroke-width="1.1" marker-end="url(#a)"/>
+
+  <!-- backbone 内部竖线 -->
+  <line x1="208" y1="126" x2="208" y2="138" stroke="#2C3E50" stroke-width="1" marker-end="url(#a)"/>
+  <line x1="208" y1="180" x2="208" y2="192" stroke="#2C3E50" stroke-width="1" marker-end="url(#a)"/>
+  <line x1="208" y1="234" x2="208" y2="246" stroke="#2C3E50" stroke-width="1" marker-end="url(#a)"/>
+  <line x1="208" y1="288" x2="208" y2="300" stroke="#2C3E50" stroke-width="1" marker-end="url(#a)"/>
+
+  <!-- backbone → neck（三级） -->
+  <line x1="274" y1="214" x2="318" y2="214" stroke="#2C3E50" stroke-width="1.1" marker-end="url(#a)"/>
+  <line x1="274" y1="268" x2="318" y2="268" stroke="#2C3E50" stroke-width="1.1" marker-end="url(#a)"/>
+  <line x1="274" y1="322" x2="318" y2="322" stroke="#2C3E50" stroke-width="1.1" marker-end="url(#a)"/>
+
+  <!-- neck → head 总线 -->
+  <line x1="442" y1="235" x2="456" y2="235" stroke="#2C3E50" stroke-width="1.1"/>
+  <line x1="456" y1="124" x2="456" y2="340" stroke="#2C3E50" stroke-width="1.1"/>
+  <line x1="456" y1="124" x2="484" y2="124" stroke="#2C3E50" stroke-width="1.1" marker-end="url(#a)"/>
+  <line x1="456" y1="232" x2="484" y2="232" stroke="#2C3E50" stroke-width="1.1" marker-end="url(#a)"/>
+  <line x1="456" y1="340" x2="484" y2="340" stroke="#2C3E50" stroke-width="1.1" marker-end="url(#a)"/>
+
+  <!-- 注释 -->
+  <text x="16" y="412" font-size="10.5" fill="#444">注：P2–P5 为特征图层级，s 为步长；关键点分支与框回归分支参数不共享。</text>
+  <text x="16" y="430" font-size="10.5" fill="#A32D2D">本文第 3 章轻量化改进对 P5 分支（20×20）作剪裁，主监督仍落在 P3、P4 两级。</text>
+</svg>
